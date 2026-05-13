@@ -16,7 +16,10 @@ type PickerMode = "importFullItem" | "citeItem";
 const PANEL_MIN_WIDTH = 360;
 const PANEL_MAX_WIDTH = 760;
 const PANEL_MAX_HEIGHT = 460;
-const PANEL_MIN_HEIGHT = 180;
+const INPUT_ONLY_HEIGHT = 43;
+const STATE_LIST_HEIGHT = 52;
+const RESULT_ITEM_HEIGHT = 74;
+const LIST_VERTICAL_PADDING = 12;
 const PANEL_GAP = 8;
 const VIEWPORT_MARGIN = 8;
 const MANUAL_CITATION_RE = /\[\[@([^\]\n]+)\]\]/g;
@@ -121,6 +124,10 @@ let searchSerial = 0;
 let settings: PluginSettings;
 let errorMessage = "";
 let pickerMode: PickerMode = "importFullItem";
+let currentPickerBlockUuid: string | undefined;
+let pickerAnchorRect: DOMRect | null = null;
+let pickerPageRect: DOMRect | null = null;
+let pickerAnchorResolved = false;
 const manualCitationInFlight = new Set<string>();
 
 async function main() {
@@ -266,16 +273,67 @@ function buildUi() {
 
 async function openPicker(mode: PickerMode, blockUuid?: string) {
   pickerMode = mode;
+  currentPickerBlockUuid = blockUuid;
+  resetPickerAnchor();
+  syncThemeColors();
   results = [];
   selectedIndex = 0;
   state = "idle";
   input.value = "";
   render();
 
-  await positionPicker(blockUuid);
+  await positionPicker(blockUuid, true);
   root.classList.add("is-open");
   logseq.showMainUI();
   requestAnimationFrame(() => input.focus());
+}
+
+function syncThemeColors() {
+  const parentDocument = getParentDocument();
+  if (!parentDocument) return;
+  const parentWindow = parentDocument.defaultView ?? window;
+
+  const parentStyles = [
+    parentWindow.getComputedStyle(parentDocument.documentElement),
+    parentDocument.body ? parentWindow.getComputedStyle(parentDocument.body) : undefined,
+  ].filter((styles): styles is CSSStyleDeclaration => Boolean(styles));
+
+  const themeVariables: Array<[string, string, string]> = [
+    ["--zc-primary-bg", "--ls-primary-background-color", "#ffffff"],
+    ["--zc-secondary-bg", "--ls-secondary-background-color", "#ffffff"],
+    ["--zc-tertiary-bg", "--ls-tertiary-background-color", "#f7f8fa"],
+    ["--zc-properties-bg", "--ls-block-properties-background-color", "rgba(80, 118, 142, 0.12)"],
+    ["--zc-selection-bg", "--ls-selection-background-color", "rgba(80, 118, 142, 0.22)"],
+    ["--zc-primary-text", "--ls-primary-text-color", "#20242a"],
+    ["--zc-secondary-text", "--ls-secondary-text-color", "#5d6672"],
+    ["--zc-link-text", "--ls-link-text-color", "#2368b0"],
+    ["--zc-border", "--ls-border-color", "rgba(120, 142, 158, 0.28)"],
+    ["--zc-font-family", "--ls-font-family", "Inter, ui-sans-serif, system-ui, sans-serif"],
+    ["--zc-font-size", "--ls-page-text-size", "14px"],
+  ];
+
+  for (const [localName, parentName, fallback] of themeVariables) {
+    document.documentElement.style.setProperty(localName, readCssValue(parentStyles, parentName) || fallback);
+  }
+
+  const parentColorScheme =
+    hasDarkThemeClass(parentDocument.documentElement) || (parentDocument.body ? hasDarkThemeClass(parentDocument.body) : false)
+      ? "dark"
+      : "light";
+  document.documentElement.style.colorScheme = parentColorScheme;
+}
+
+function hasDarkThemeClass(element: Element): boolean {
+  return [...element.classList].some((className) => className.toLowerCase().includes("dark"));
+}
+
+function readCssValue(styles: CSSStyleDeclaration[], name: string): string | undefined {
+  for (const style of styles) {
+    const value = style.getPropertyValue(name).trim();
+    if (value) return value;
+  }
+
+  return undefined;
 }
 
 function closePicker() {
@@ -284,18 +342,32 @@ function closePicker() {
 
 function closeMainUi() {
   window.clearTimeout(searchTimer);
+  currentPickerBlockUuid = undefined;
+  resetPickerAnchor();
   root.classList.remove("is-open");
   logseq.hideMainUI();
 }
 
-async function positionPicker(blockUuid?: string) {
+function resetPickerAnchor() {
+  pickerAnchorRect = null;
+  pickerPageRect = null;
+  pickerAnchorResolved = false;
+}
+
+async function positionPicker(blockUuid?: string, refreshAnchor = false) {
   const viewport = getViewportSize();
-  const anchor = (await getEditingBlockRect(blockUuid)) ?? (await getCursorRect());
-  const pageRect = getCurrentPageRect();
+  if (refreshAnchor || !pickerAnchorResolved) {
+    pickerPageRect = getCurrentPageRect();
+    pickerAnchorRect = (await getEditingBlockRect(blockUuid)) ?? (await getCursorRect());
+    pickerAnchorResolved = true;
+  }
+
+  const anchor = pickerAnchorRect;
+  const pageRect = pickerPageRect;
 
   if (!anchor) {
     const fallbackWidth = getPanelWidth(viewport, pageRect, null);
-    const fallbackHeight = Math.min(PANEL_MAX_HEIGHT, Math.max(PANEL_MIN_HEIGHT, viewport.height * 0.44));
+    const fallbackHeight = getDesiredPanelHeight(viewport.height - VIEWPORT_MARGIN * 2);
     applyMainUiPosition({
       left: pageRect
         ? clamp(pageRect.left, VIEWPORT_MARGIN, viewport.width - fallbackWidth - VIEWPORT_MARGIN)
@@ -316,9 +388,10 @@ async function positionPicker(blockUuid?: string) {
   const left = clamp(preferredLeft, leftEdge, viewport.width - width - VIEWPORT_MARGIN);
   const availableBelow = viewport.height - (anchorTop + anchorHeight + PANEL_GAP) - VIEWPORT_MARGIN;
   const availableAbove = anchorTop - PANEL_GAP - VIEWPORT_MARGIN;
-  const placeAbove = availableBelow < PANEL_MIN_HEIGHT && availableAbove > availableBelow;
+  const desiredHeight = getDesiredPanelHeight(Math.max(availableBelow, availableAbove));
+  const placeAbove = availableBelow < desiredHeight && availableAbove > availableBelow;
   const availableHeight = placeAbove ? availableAbove : availableBelow;
-  const height = clamp(Math.min(PANEL_MAX_HEIGHT, availableHeight), PANEL_MIN_HEIGHT, PANEL_MAX_HEIGHT);
+  const height = getDesiredPanelHeight(availableHeight);
   const top = placeAbove ? anchorTop - height - PANEL_GAP : anchorTop + anchorHeight + PANEL_GAP;
 
   applyMainUiPosition({
@@ -327,6 +400,22 @@ async function positionPicker(blockUuid?: string) {
     width,
     height,
   });
+}
+
+function getDesiredPanelHeight(availableHeight: number): number {
+  const maxHeight = clamp(Math.min(PANEL_MAX_HEIGHT, availableHeight), INPUT_ONLY_HEIGHT, PANEL_MAX_HEIGHT);
+  const listHeight = getDesiredListHeight();
+  return Math.round(clamp(INPUT_ONLY_HEIGHT + listHeight, INPUT_ONLY_HEIGHT, maxHeight));
+}
+
+function getDesiredListHeight(): number {
+  if (state === "ready") {
+    return Math.min(results.length * RESULT_ITEM_HEIGHT + LIST_VERTICAL_PADDING, PANEL_MAX_HEIGHT - INPUT_ONLY_HEIGHT);
+  }
+
+  if (state === "loading" || state === "error") return STATE_LIST_HEIGHT;
+
+  return 0;
 }
 
 function applyMainUiPosition(rect: { left: number; top: number; width: number; height: number }) {
@@ -405,7 +494,7 @@ async function getEditingBlockRect(blockUuid?: string): Promise<DOMRect | null> 
   const uuid = blockUuid ?? (currentBlock as { uuid?: string } | null)?.uuid;
   const activeElement = parentDocument.activeElement;
 
-  if (isElementWithRect(activeElement) && isUsableAnchorElement(activeElement)) {
+  if (!uuid && isElementWithRect(activeElement) && isUsableAnchorElement(activeElement)) {
     return activeElement.getBoundingClientRect();
   }
 
@@ -507,18 +596,23 @@ async function runSearch(query: string) {
 }
 
 function render() {
+  list.classList.toggle("is-hidden", state === "idle" || state === "empty");
+
   if (state === "idle") {
-    list.innerHTML = `<li class="zc-state">Type to search your local Zotero library.</li>`;
+    list.innerHTML = "";
+    schedulePickerResize();
     return;
   }
 
   if (state === "loading") {
     list.innerHTML = `<li class="zc-state">Searching Zotero...</li>`;
+    schedulePickerResize();
     return;
   }
 
   if (state === "empty") {
-    list.innerHTML = `<li class="zc-state">No matching Zotero items.</li>`;
+    list.innerHTML = "";
+    schedulePickerResize();
     return;
   }
 
@@ -526,6 +620,7 @@ function render() {
     list.innerHTML = `<li class="zc-state">${escapeHtml(
       errorMessage || "Cannot reach Zotero. Check that Zotero is running and the local API is enabled.",
     )}</li>`;
+    schedulePickerResize();
     return;
   }
 
@@ -553,6 +648,16 @@ function render() {
       selectedIndex = Number(item.dataset.index);
       void chooseSelected();
     });
+  });
+
+  schedulePickerResize();
+}
+
+function schedulePickerResize() {
+  if (!root.classList.contains("is-open")) return;
+
+  requestAnimationFrame(() => {
+    if (root.classList.contains("is-open")) void positionPicker(currentPickerBlockUuid);
   });
 }
 
