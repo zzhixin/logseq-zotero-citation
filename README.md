@@ -9,15 +9,15 @@ Local Zotero citation search for Logseq Markdown graphs.
 3. Run `npm install`.
 4. Run `npm run build`.
 5. In Logseq, load either this project folder or the generated `dist` folder as an unpacked plugin.
-6. Type `/import full item` or `/cite item` in the editor, search a Zotero item, then press Enter.
+6. Type `/create item page`, `/cite item page`, or `/cite item` in the editor, search a Zotero item, then press Enter.
 
-`/import full item` inserts:
+`/create item page` and `/cite item page` insert:
 
 ```md
 [[@citationKey]]
 ```
 
-It creates a page named `@citationKey` on first import.
+They create a page named `@citationKey` on first import.
 
 `/cite item` inserts a direct Zotero item link:
 
@@ -25,7 +25,7 @@ It creates a page named `@citationKey` on first import.
 [@citationKey](zotero://select/library/items/itemKey)
 ```
 
-You can also manually type a page reference such as `[[@citationKey]]`. If the citation key exactly matches a Zotero item and the citation page does not already exist, the plugin creates the page from the same template used by `/import full item`.
+You can also manually type a page reference such as `[[@citationKey]]`. If the citation key exactly matches a Zotero item and the citation page does not already exist, the plugin creates the page from the same template used by `/create item page`.
 
 The citation page contains:
 

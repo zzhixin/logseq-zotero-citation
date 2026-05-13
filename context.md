@@ -5,12 +5,13 @@
 
 ### 核心功能
 - 引用文献
-    - logseq编辑器中输入命令 `/import full item`, 自动弹出悬浮输入框, 光标自动聚焦到该输入框, 在其中输入可根据本地的zotero库搜索item, 输入框下随着输入自动出现候选项(不需要enter自动出现候选), 可以使用方向键选择. 搜索默认优先匹配citationkey, 其次是item名称.
-    - `/import full item` 按下 enter 选择 item 后, logseq 编辑区输入 `[[@<citationKey>]]`, 并按完整模板创建文献笔记页面.
+    - logseq编辑器中输入命令 `/create item page`, 自动弹出悬浮输入框, 光标自动聚焦到该输入框, 在其中输入可根据本地的zotero库搜索item, 输入框下随着输入自动出现候选项(不需要enter自动出现候选), 可以使用方向键选择. 搜索默认优先匹配citationkey, 其次是item名称.
+    - `/create item page` 按下 enter 选择 item 后, logseq 编辑区输入 `[[@<citationKey>]]`, 并按完整模板创建文献笔记页面.
+    - `/cite item page` 和 `/create item page` 行为完全一致.
     - logseq编辑器中输入命令 `/cite item`, 使用同样的搜索框和候选框, 选择 item 后编辑区输入 `[@<citationKey>](<zotero-item-link>)`.
     - 已删除右键/Alt-click 打开 Zotero 或 PDF 的相关代码, 不再尝试通过插件事件直接跳转外部 app.
 - 自动创建文献笔记页面
-    - 每次通过 `/import full item` 插入一个文献引用, 如果该文献是第一次被引用, 会自动创建一个页面`[[@<citationKey>]]`.
+    - 每次通过 `/create item page` 或 `/cite item page` 插入一个文献引用, 如果该文献是第一次被引用, 会自动创建一个页面`[[@<citationKey>]]`.
     - 如果用户手动输入`[[@<citationKey>]]`, 插件会自动检测该 citation key 是否精确命中 Zotero 库中的 item. 如果命中且对应 `@<citationKey>` 页面尚未创建, 自动按同一模板创建页面.
     - 页面主体信息放在一个统一 block 中, 默认字段为 title, author, date, links:
         - `title:: <title>`
@@ -38,7 +39,8 @@
 
 ## 已完成
 - 创建 TypeScript/Vite 插件项目，包含 `package.json`、Logseq 插件元数据、图标和构建配置。
-- 实现 `/import full item` slash command：打开悬浮输入框，自动聚焦，输入时自动搜索候选项，支持方向键选择和 Enter 插入完整文献引用。
+- 实现 `/create item page` slash command：打开悬浮输入框，自动聚焦，输入时自动搜索候选项，支持方向键选择和 Enter 插入完整文献引用。
+- 实现 `/cite item page` slash command：和 `/create item page` 行为完全一致.
 - 实现 `/cite item` slash command：复用同一搜索框和候选框, 选择后插入 `[@<citationKey>](<zotero-item-link>)`.
 - 实现本地 Zotero API 检索，默认连接 `http://127.0.0.1:23119/api/users/0/items`，优先按 citation key 匹配排序，其次匹配标题和作者。
 - 插入引用格式为 `[[@<citationKey>]]`。

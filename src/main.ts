@@ -11,7 +11,7 @@ import {
 } from "./zotero";
 
 type SearchState = "idle" | "loading" | "empty" | "error" | "ready";
-type PickerMode = "importFullItem" | "citeItem";
+type PickerMode = "createItemPage" | "citeItem";
 
 const PANEL_MIN_WIDTH = 360;
 const PANEL_MAX_WIDTH = 760;
@@ -123,7 +123,7 @@ let searchTimer: number | undefined;
 let searchSerial = 0;
 let settings: PluginSettings;
 let errorMessage = "";
-let pickerMode: PickerMode = "importFullItem";
+let pickerMode: PickerMode = "createItemPage";
 let currentPickerBlockUuid: string | undefined;
 let pickerAnchorRect: DOMRect | null = null;
 let pickerPageRect: DOMRect | null = null;
@@ -142,8 +142,12 @@ async function main() {
     settings = normalizeSettings(nextSettings as Partial<PluginSettings>);
   });
 
-  logseq.Editor.registerSlashCommand("import full item", async (event) => {
-    await openPicker("importFullItem", (event as { uuid?: string } | undefined)?.uuid);
+  logseq.Editor.registerSlashCommand("create item page", async (event) => {
+    await openPicker("createItemPage", (event as { uuid?: string } | undefined)?.uuid);
+  });
+
+  logseq.Editor.registerSlashCommand("cite item page", async (event) => {
+    await openPicker("createItemPage", (event as { uuid?: string } | undefined)?.uuid);
   });
 
   logseq.Editor.registerSlashCommand("cite item", async (event) => {

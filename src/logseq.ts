@@ -18,7 +18,7 @@ export async function ensureCitationPage(item: CitationResult, settings: PluginS
 
   const pdfLinks = item.pdfLinks ?? (await findPdfLinks(item, settings));
 
-  await logseq.Editor.createPage(pageName, {}, { redirect: false });
+  await logseq.Editor.createPage(pageName, {}, { redirect: false, createFirstBlock: false });
 
   const block = buildCitationPageBlock(item, settings, pdfLinks);
   if (block) await logseq.Editor.appendBlockInPage(pageName, block);
