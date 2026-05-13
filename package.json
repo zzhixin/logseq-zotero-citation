@@ -1,0 +1,29 @@
+{
+  "name": "logseq-zotero-citation",
+  "version": "0.1.0",
+  "description": "Fast local Zotero citation search for Logseq Markdown graphs.",
+  "main": "dist/index.html",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node scripts/prepare-dist.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "logseq",
+    "zotero",
+    "citation"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@logseq/libs": "^0.0.17",
+    "typescript": "^5.5.4",
+    "vite": "^5.4.0"
+  },
+  "logseq": {
+    "id": "logseq-zotero-citation",
+    "title": "Zotero Citation",
+    "main": "dist/index.html",
+    "icon": "./icon.svg"
+  }
+}

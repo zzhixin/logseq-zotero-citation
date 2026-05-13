@@ -1,0 +1,14 @@
+{
+  "name": "logseq-zotero-citation",
+  "version": "0.1.0",
+  "description": "Fast local Zotero citation search for Logseq Markdown graphs.",
+  "main": "index.html",
+  "author": "",
+  "license": "MIT",
+  "logseq": {
+    "id": "logseq-zotero-citation",
+    "title": "Zotero Citation",
+    "main": "index.html",
+    "icon": "./icon.svg"
+  }
+}
